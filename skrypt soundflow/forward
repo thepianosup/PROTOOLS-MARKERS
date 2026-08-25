@@ -1,0 +1,41 @@
+// Marker Search Forward (robust)
+if (!globalState.sfMarkers) globalState.sfMarkers = {};
+
+var arr = globalState.sfMarkers.filtered || [];
+if (!arr.length) {
+  log('Brak wyników. Uruchom wyszukiwanie.');
+} else {
+  var step = 1;
+  var current = (typeof globalState.sfMarkers.index === 'number') ? globalState.sfMarkers.index : -1;
+  var attempts = 0;
+
+  while (arr.length && attempts <= arr.length) {
+    var idx = (current + step + arr.length) % arr.length;
+    var target = arr[idx];
+    var ok = true;
+    try {
+      sf.ui.proTools.memoryLocationsGoto({ memoryLocationNumber: target.number, useKeyboard: true });
+    } catch (e) {
+      ok = false;
+    }
+
+    if (ok) {
+      globalState.sfMarkers.index = idx;
+      break;
+    } else {
+      // Remove missing marker and adjust current reference
+      arr.splice(idx, 1);
+      if (current >= idx) current = current - 1;
+      attempts++;
+    }
+  }
+
+  if (!arr.length) {
+    globalState.sfMarkers.filtered = [];
+    globalState.sfMarkers.index = -1;
+    log('Brak wyników. Lista została wyczyszczona.');
+  } else {
+    // Persist any in-place changes (redundant but explicit)
+    globalState.sfMarkers.filtered = arr;
+  }
+}

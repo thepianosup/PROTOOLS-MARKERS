@@ -1,0 +1,134 @@
+// Marker Search Main (robust goto)
+// Caches memory locations, supports multi-term OR search with '+', works on old/new PT, and navigates to first match.
+
+if (!globalState.sfMarkers) globalState.sfMarkers = {};
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Build regex per token: quoted => whole word, unquoted => substring
+function buildTokenRegex(t) {
+  if (!t) return null;
+  var first = t.charAt(0);
+  var last = t.charAt(t.length - 1);
+  var isQuoted = (t.length >= 2) && ((first === '"' && last === '"') || (first === "'" && last === "'"));
+  var term = isQuoted ? t.substring(1, t.length - 1) : t;
+  if (!term) return null;
+  if (isQuoted) {
+    // Whole word: use custom boundaries that treat [A-Za-z0-9_] as word chars
+    return new RegExp('(^|[^A-Za-z0-9_])' + escapeRegExp(term) + '([^A-Za-z0-9_]|$)', 'i');
+  }
+  // Substring match
+  return new RegExp(escapeRegExp(term), 'i');
+}
+
+function normalizeLocations(list) {
+  var out = [];
+  if (!list) return out;
+  for (var i = 0; i < list.length; i++) {
+    var loc = list[i] || {};
+    var name = (typeof loc.name === 'string') ? loc.name : ((typeof loc.Name === 'string') ? loc.Name : '');
+    var number = (loc.Number != null) ? Number(loc.Number)
+      : (loc.number != null) ? Number(loc.number)
+      : (loc.memoryLocationNumber != null) ? Number(loc.memoryLocationNumber)
+      : (loc.id != null) ? Number(loc.id)
+      : NaN;
+    if (!isNaN(number)) {
+      out.push({ name: name, number: number, raw: loc });
+    }
+  }
+  return out;
+}
+
+function fetchMemoryLocationsCompat() {
+  var res = sf.proTools.memoryLocationsFetch();
+  var list = null;
+  try {
+    if (res) {
+      if (res.collection && res.collection.list && res.collection.list.length) list = res.collection.list;
+      else if (res.collection && res.collection.memoryLocations && res.collection.memoryLocations.length) list = res.collection.memoryLocations;
+      else if (res.list && res.list.length) list = res.list;
+      else if (res.memoryLocations && res.memoryLocations.length) list = res.memoryLocations;
+      else if (res.collection && res.collection.items && res.collection.items.length) list = res.collection.items;
+    }
+  } catch (e) {}
+  if (!list) list = [];
+  return normalizeLocations(list);
+}
+
+function ensureCache(refresh) {
+  if (!globalState.sfMarkers.cache || !Array.isArray(globalState.sfMarkers.cache) || refresh) {
+    globalState.sfMarkers.cache = fetchMemoryLocationsCompat();
+    globalState.sfMarkers.lastFetch = Date.now();
+  }
+  return globalState.sfMarkers.cache;
+}
+
+var inputRaw = (sf.interaction.popupText({ title: 'WPISZ MARKER DO WYSZUKANIA (użyj + aby dodać frazy, wpisz !refresh by odświeżyć)' }) || {}).text || '';
+var doRefresh = inputRaw.indexOf('!refresh') !== -1;
+var input = inputRaw.replace('!refresh', '').trim();
+var tokens = input.split('+').map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; });
+
+if (tokens.length === 0) {
+  log('Brak fraz do wyszukania');
+  // ...existing code...
+} else {
+  var cache = ensureCache(doRefresh);
+
+  var regs = [];
+  for (var i = 0; i < tokens.length; i++) {
+    var re = buildTokenRegex(tokens[i]);
+    if (re) regs.push(re);
+  }
+
+  var filtered = [];
+  for (var j = 0; j < cache.length; j++) {
+    var loc = cache[j];
+    var name = loc.name || '';
+    var match = false;
+    for (var r = 0; r < regs.length; r++) { if (regs[r].test(name)) { match = true; break; } }
+    if (match) filtered.push(loc);
+  }
+
+  filtered.sort(function (a, b) { return (a.number || 0) - (b.number || 0); });
+
+  if (!filtered.length) {
+    log('Brak markerów');
+    globalState.sfMarkers.filtered = [];
+    globalState.sfMarkers.index = -1;
+    globalState.sfMarkers.tokens = tokens;
+    globalState.sfMarkers.query = input;
+  } else {
+    globalState.sfMarkers.filtered = filtered;
+    globalState.sfMarkers.index = 0;
+    globalState.sfMarkers.tokens = tokens;
+    globalState.sfMarkers.query = input;
+
+    // Robust jump to first available marker, removing stale ones
+    var arr = globalState.sfMarkers.filtered;
+    var attempts = 0;
+    while (arr.length && attempts <= arr.length) {
+      var target = arr[0];
+      var ok = true;
+      try {
+        sf.ui.proTools.memoryLocationsGoto({ memoryLocationNumber: target.number, useKeyboard: true });
+      } catch (e) { ok = false; }
+      if (ok) {
+        globalState.sfMarkers.index = 0;
+        break;
+      } else {
+        arr.splice(0, 1);
+        attempts++;
+      }
+    }
+
+    if (!arr.length) {
+      globalState.sfMarkers.filtered = [];
+      globalState.sfMarkers.index = -1;
+      log('Brak wyników. Lista została wyczyszczona.');
+    } else {
+      globalState.sfMarkers.filtered = arr;
+    }
+  }
+}

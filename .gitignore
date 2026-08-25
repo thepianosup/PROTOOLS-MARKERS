@@ -1,0 +1,35 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+
+# Logi
+*.log
+.logs/
+LOGS*/
+app_debug.log
+markerpilot-log.txt
+logi awaria.txt
+
+# Buildy PyInstaller
+build/
+dist/
+
+# Modele ML (pobierane osobno przez download_model.py)
+marker_analysis_tool/models/
+marker_analysis_tool/argos_model/
+
+# Pro Tools SDK (zewnetrzny, duzy)
+PTSL_SDK_CPP.*/
+
+# Ikony generowane przez create_icon.py
+AppIcon.iconset/
+icon.icns
+icon_*.png
+
+# Pliki tymczasowe
+tmp_ai_test.py
