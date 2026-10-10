@@ -1,13 +1,19 @@
-# macOS
+# ============================================================
+# MarkerPilot – pliki wykluczone z repozytorium GitHub
+# Repo: https://github.com/thepianosup/PROTOOLS-MARKERS
+# Opis przywracania: patrz README.md, sekcje 3, 8 i 9
+# ============================================================
+
+# --- macOS ---
 .DS_Store
 
-# Python
+# --- Środowisko Python (odtwarzalne: sekcja 3 README) ---
+.venv/
 __pycache__/
 *.py[cod]
 *.so
-.venv/
 
-# Logi
+# --- Logi (diagnostyka, nie odtwarzane) ---
 *.log
 .logs/
 LOGS*/
@@ -15,21 +21,16 @@ app_debug.log
 markerpilot-log.txt
 logi awaria.txt
 
-# Buildy PyInstaller
+# --- Budowanie PyInstaller (odtwarzalne: sekcja 11 README) ---
 build/
 dist/
 
-# Modele ML (pobierane osobno przez download_model.py)
+# --- Modele ML (~170 MB; w repo ich nie ma – pobieranie: sekcja 8 README) ---
 marker_analysis_tool/models/
 marker_analysis_tool/argos_model/
 
-# Pro Tools SDK (zewnetrzny, duzy)
+# --- Pro Tools SDK Avida (~30 MB, zewnętrzny; stuby PTSL są w repo) ---
 PTSL_SDK_CPP.*/
 
-# Ikony generowane przez create_icon.py
-AppIcon.iconset/
-icon.icns
-icon_*.png
-
-# Pliki tymczasowe
+# --- Pliki tymczasowe ---
 tmp_ai_test.py
